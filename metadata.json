@@ -1,0 +1,6 @@
+{
+  "name": "Ask_Me",
+  "description": "AI-powered interview preparation and resume assistant for students and job seekers.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
