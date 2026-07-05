@@ -145,7 +145,16 @@ export default function ChatInterface({
       });
 
       if (!response.ok) {
-        throw new Error('Failed to fetch from Ask_Me AI Service');
+        let errorMsg = 'Failed to fetch from Ask_Me AI Service';
+        try {
+          const errData = await response.json();
+          if (errData && errData.error) {
+            errorMsg = errData.error;
+          }
+        } catch {
+          errorMsg = `Server returned status ${response.status} ${response.statusText}`;
+        }
+        throw new Error(errorMsg);
       }
 
       const data = await response.json();
@@ -154,6 +163,8 @@ export default function ChatInterface({
         role: 'model',
         content: data.content,
         timestamp: Date.now(),
+        triggerTab: data.triggerTab || null,
+        triggerSubtab: data.triggerSubtab || null,
       };
 
       const finalMessages = [...nextMessages, modelMsg];
@@ -162,13 +173,6 @@ export default function ChatInterface({
       // Save to sessions state
       setSessions(sessions.map((s) => (s.id === finalSession.id ? finalSession : s)));
       setCurrentSession(finalSession);
-
-      // Trigger navigation if NLU system requested it
-      if (data.triggerTab && onNavigateTab) {
-        setTimeout(() => {
-          onNavigateTab(data.triggerTab, data.triggerSubtab);
-        }, 1500);
-      }
 
       // Persist to Firebase Firestore if logged in
       if (!user.isAnonymous) {
@@ -395,6 +399,31 @@ export default function ChatInterface({
                       <div className="prose prose-invert prose-sm max-w-none text-xs leading-relaxed">
                         <ReactMarkdown>{m.content}</ReactMarkdown>
                       </div>
+
+                      {isAI && m.triggerTab && onNavigateTab && (
+                        <div className="mt-4 p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fade-in">
+                          <div className="space-y-0.5">
+                            <p className="text-[11px] font-bold text-blue-300">
+                              {m.triggerTab === 'resume-builder'
+                                ? m.triggerSubtab === 'analyze'
+                                  ? '🔍 Optimize with Resume Analyzer'
+                                  : '✍️ Build with Resume Creator'
+                                : m.triggerTab === 'interview-prep'
+                                ? '📚 Review Company Interview Prep'
+                                : '🎯 Launch Live Mock Interview'}
+                            </p>
+                            <p className="text-[10px] text-slate-400">
+                              Would you like to open the dedicated placement tool?
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => onNavigateTab(m.triggerTab!, m.triggerSubtab || undefined)}
+                            className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white font-bold text-[11px] rounded-lg transition-all shadow-md cursor-pointer shrink-0 self-end sm:self-auto"
+                          >
+                            Open Tool 🚀
+                          </button>
+                        </div>
+                      )}
 
                       {isAI && (
                         <div className="flex items-center justify-between mt-4 pt-2.5 border-t border-white/10">

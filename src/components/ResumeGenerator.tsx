@@ -57,7 +57,16 @@ export default function ResumeGenerator({
       });
 
       if (!response.ok) {
-        throw new Error('Failed to generate tailored resume.');
+        let errorMsg = 'Failed to generate tailored resume.';
+        try {
+          const errData = await response.json();
+          if (errData && errData.error) {
+            errorMsg = errData.error;
+          }
+        } catch {
+          errorMsg = `Server returned status ${response.status} ${response.statusText}`;
+        }
+        throw new Error(errorMsg);
       }
 
       const tailored: TailoredResume = await response.json();
@@ -78,9 +87,9 @@ export default function ResumeGenerator({
         createdAt: Date.now(),
       };
       setSavedResumes([newSaved, ...savedResumes]);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert('Could not generate resume. Please verify your Gemini connection.');
+      alert(`Could not generate resume: ${err?.message || 'Please verify your Gemini connection.'}`);
     } finally {
       setGenerating(false);
     }

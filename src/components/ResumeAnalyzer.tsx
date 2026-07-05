@@ -70,16 +70,25 @@ export default function ResumeAnalyzer({
         });
 
         if (!response.ok) {
-          throw new Error('Failed to analyze the resume.');
+          let errorMsg = 'Failed to analyze the resume.';
+          try {
+            const errData = await response.json();
+            if (errData && errData.error) {
+              errorMsg = errData.error;
+            }
+          } catch {
+            errorMsg = `Server returned status ${response.status} ${response.statusText}`;
+          }
+          throw new Error(errorMsg);
         }
 
         const analysis: ResumeAnalysis = await response.json();
         setAnalysisResult(analysis);
         setUploadedFiles([fileData, ...uploadedFiles]);
         onAnalysisComplete(analysis.atsScore, analysis, isBinary ? undefined : result);
-      } catch (err) {
+      } catch (err: any) {
         console.error(err);
-        alert('Could not complete resume analysis. Please ensure the Gemini key is active.');
+        alert(`Could not complete resume analysis: ${err?.message || 'Please ensure the Gemini key is active.'}`);
       } finally {
         setAnalyzing(false);
       }

@@ -7,42 +7,50 @@ import { createServer as createViteServer } from "vite";
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT ? parseInt(process.env.PORT) : 3000;
 
 // Enable JSON body parsing with large limit for file uploads (base64)
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
 // Initialize Gemini SDK server-side
-const apiKey = process.env.GEMINI_API_KEY;
-if (!apiKey) {
-  console.warn("WARNING: GEMINI_API_KEY environment variable is missing.");
-}
-
-const ai = new GoogleGenAI({
-  apiKey: apiKey || "",
-  httpOptions: {
-    headers: {
-      "User-Agent": "aistudio-build",
+function getGeminiSDK() {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) {
+    throw new Error("GEMINI_API_KEY_MISSING");
+  }
+  return new GoogleGenAI({
+    apiKey: key,
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build",
+      },
     },
-  },
-});
+  });
+}
 
 // Helper for calling Gemini and handling errors gracefully
 async function askGemini(systemPrompt: string, userPrompt: string, isJson: boolean = false): Promise<string> {
-  if (!apiKey) {
-    throw new Error("Gemini API key is not configured. Please add it to your secrets panel.");
-  }
   try {
+    const ai = getGeminiSDK();
+    const config: any = {};
+    if (systemPrompt) {
+      config.systemInstruction = systemPrompt;
+    }
+    if (isJson) {
+      config.responseMimeType = "application/json";
+    }
+
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash",
-      contents: [
-        { role: "user", parts: [{ text: `${systemPrompt}\n\nUser Request:\n${userPrompt}` }] }
-      ],
-      config: isJson ? { responseMimeType: "application/json" } : undefined,
+      contents: userPrompt,
+      config: config,
     });
     return response.text || "";
   } catch (error: any) {
+    if (error?.message === "GEMINI_API_KEY_MISSING") {
+      throw new Error("Gemini API key is not configured. Please add GEMINI_API_KEY as an environment variable in your Render Dashboard.");
+    }
     console.error("Gemini API call failed:", error);
     throw new Error(error?.message || "Failed to communicate with AI model");
   }
@@ -52,6 +60,26 @@ async function askGemini(systemPrompt: string, userPrompt: string, isJson: boole
 app.post("/api/chat", async (req, res) => {
   try {
     const { messages, company, language, resumeContext } = req.body;
+    
+    if (!process.env.GEMINI_API_KEY) {
+      return res.json({
+        content: `### 🚀 Welcome to Ask_Me AI!
+
+It looks like you've successfully deployed the app to Render, but the **Gemini API Key** is not yet configured.
+
+To enable the AI Agent, please follow these simple steps:
+1. Go to your **[Render Dashboard](https://dashboard.render.com)**.
+2. Select your Web Service (**use-me-ai**).
+3. Click on the **Environment** tab on the left sidebar.
+4. Click **Add Environment Variable**.
+5. Set the Key as **\`GEMINI_API_KEY\`** and paste your Google Gemini API key as the Value.
+6. Click **Save Changes**.
+
+Once Render finishes applying the changes (it takes about a minute to automatically redeploy), please refresh this page and ask me anything! I'll be ready to help you build resumes, practice mock interviews, and ace your placements! 🎓✨`,
+        triggerTab: null,
+        triggerSubtab: null
+      });
+    }
     
     let systemPrompt = `You are "Ask_Me", an advanced multilingual AI Interview, Resume, and Placement Assistant.
 Your goal is to help students, candidates, and job seekers crack company interviews and build/analyze resumes.

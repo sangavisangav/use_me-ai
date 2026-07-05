@@ -113,7 +113,16 @@ export default function MockInterview({
       });
 
       if (!response.ok) {
-        throw new Error('Failed to evaluate answer');
+        let errorMsg = 'Failed to evaluate answer';
+        try {
+          const errData = await response.json();
+          if (errData && errData.error) {
+            errorMsg = errData.error;
+          }
+        } catch {
+          errorMsg = `Server returned status ${response.status} ${response.statusText}`;
+        }
+        throw new Error(errorMsg);
       }
 
       const evalData = await response.json();
@@ -130,41 +139,50 @@ export default function MockInterview({
         },
       ];
 
-      const nextIndex = session.currentQuestionIndex + 1;
-      const isCompleted = nextIndex >= session.questions.length;
-
       const updatedSession = {
         ...session,
         answers: updatedAnswers,
-        currentQuestionIndex: nextIndex,
-        completed: isCompleted,
       };
 
       setSession(updatedSession);
-
-      if (isCompleted) {
-        // Calculate total score
-        const total = updatedAnswers.reduce((sum, a) => sum + (a.score || 0), 0);
-        const finalScore = Math.round(total / updatedAnswers.length);
-        
-        updatedSession.overallScore = finalScore;
-        updatedSession.confidenceAnalysis = evalData.confidenceFeedback;
-        updatedSession.communicationFeedback = evalData.communicationFeedback;
-        
-        setSession(updatedSession);
-        onSessionComplete(finalScore);
-      }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert('Error scoring answer. Please verify server connection.');
+      alert(`Error scoring answer: ${err?.message || 'Please verify server connection.'}`);
     } finally {
       setLoading(false);
     }
   };
 
   const handleNextQuestion = () => {
-    setEvaluation(null);
-    setUserAnswer('');
+    if (!session) return;
+    const nextIndex = session.currentQuestionIndex + 1;
+    const isCompleted = nextIndex >= session.questions.length;
+
+    if (isCompleted) {
+      // Calculate total score
+      const total = session.answers.reduce((sum, a) => sum + (a.score || 0), 0);
+      const finalScore = Math.round(total / session.answers.length);
+      
+      const updatedSession = {
+        ...session,
+        currentQuestionIndex: nextIndex,
+        completed: true,
+        overallScore: finalScore,
+        confidenceAnalysis: evaluation?.confidenceFeedback || 'Good articulation pacing.',
+        communicationFeedback: evaluation?.communicationFeedback || 'Clear logic structure.',
+      };
+      
+      setSession(updatedSession);
+      onSessionComplete(finalScore);
+    } else {
+      const updatedSession = {
+        ...session,
+        currentQuestionIndex: nextIndex,
+      };
+      setSession(updatedSession);
+      setEvaluation(null);
+      setUserAnswer('');
+    }
   };
 
   const handleReset = () => {
@@ -333,7 +351,11 @@ export default function MockInterview({
                       onClick={handleNextQuestion}
                       className="w-full py-3 bg-white/10 hover:bg-white/20 border border-white/10 text-white font-semibold rounded-xl flex items-center justify-center gap-1.5 text-xs transition-colors cursor-pointer"
                     >
-                      Proceed to next Question <ChevronRight className="w-4 h-4" />
+                      {session.currentQuestionIndex === session.questions.length - 1 ? (
+                        <>Finish & View Performance Summary 🏆</>
+                      ) : (
+                        <>Proceed to next Question <ChevronRight className="w-4 h-4" /></>
+                      )}
                     </button>
                   </div>
                 )}

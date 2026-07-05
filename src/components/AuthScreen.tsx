@@ -43,7 +43,11 @@ export default function AuthScreen({ onLogin, onEnterGuest }: AuthScreenProps) {
       }
     } catch (err: any) {
       console.error(err);
-      setError(err?.message || 'Authentication failed. Please verify credentials.');
+      if (err?.code === 'auth/operation-not-allowed' || err?.message?.includes('operation-not-allowed')) {
+        setError('operation-not-allowed');
+      } else {
+        setError(err?.message || 'Authentication failed. Please verify credentials.');
+      }
     } finally {
       setLoading(false);
     }
@@ -63,7 +67,11 @@ export default function AuthScreen({ onLogin, onEnterGuest }: AuthScreenProps) {
       });
     } catch (err: any) {
       console.error(err);
-      setError(err?.message || 'Google sign-in failed.');
+      if (err?.code === 'auth/operation-not-allowed' || err?.message?.includes('operation-not-allowed')) {
+        setError('operation-not-allowed-google');
+      } else {
+        setError(err?.message || 'Google sign-in failed.');
+      }
     } finally {
       setLoading(false);
     }
@@ -88,7 +96,43 @@ export default function AuthScreen({ onLogin, onEnterGuest }: AuthScreenProps) {
           </p>
         </div>
 
-        {error && (
+        {error === 'operation-not-allowed' && (
+          <div className="mb-6 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-xl flex flex-col gap-2 text-yellow-400 text-xs backdrop-blur-sm">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-yellow-400" />
+              <div>
+                <span className="font-extrabold text-sm block mb-1">🔑 Enable Email/Password Auth</span>
+                <span className="text-slate-300">Email & Password authentication is not enabled on your Firebase project yet. To fix this:</span>
+              </div>
+            </div>
+            <ol className="list-decimal pl-5 space-y-1.5 mt-2 text-slate-300">
+              <li>Open the <a href="https://console.firebase.google.com/project/quixotic-atlas-b09p9/authentication/providers" target="_blank" rel="noopener noreferrer" className="text-yellow-400 underline font-extrabold hover:text-yellow-300">Firebase Auth Console</a>.</li>
+              <li>Click <strong>Add new provider</strong> (or <strong>Get Started</strong>) and select <strong>Email/Password</strong>.</li>
+              <li>Toggle the switch to <strong>Enable</strong> and click <strong>Save</strong>.</li>
+              <li>Once saved, return here and sign in/up instantly!</li>
+            </ol>
+          </div>
+        )}
+
+        {error === 'operation-not-allowed-google' && (
+          <div className="mb-6 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-xl flex flex-col gap-2 text-yellow-400 text-xs backdrop-blur-sm">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-yellow-400" />
+              <div>
+                <span className="font-extrabold text-sm block mb-1">🔑 Enable Google Sign-In</span>
+                <span className="text-slate-300">Google Sign-In has not been enabled on your Firebase project yet. To fix this:</span>
+              </div>
+            </div>
+            <ol className="list-decimal pl-5 space-y-1.5 mt-2 text-slate-300">
+              <li>Open the <a href="https://console.firebase.google.com/project/quixotic-atlas-b09p9/authentication/providers" target="_blank" rel="noopener noreferrer" className="text-yellow-400 underline font-extrabold hover:text-yellow-300">Firebase Auth Console</a>.</li>
+              <li>Click <strong>Add new provider</strong> and select <strong>Google</strong>.</li>
+              <li>Toggle the switch to <strong>Enable</strong>, enter your project support email, and click <strong>Save</strong>.</li>
+              <li>Once saved, return here and try Google Sign-In again!</li>
+            </ol>
+          </div>
+        )}
+
+        {error && error !== 'operation-not-allowed' && error !== 'operation-not-allowed-google' && (
           <div className="mb-6 p-4 bg-red-500/15 border border-red-500/30 rounded-xl flex items-start gap-3 text-red-400 text-xs backdrop-blur-sm">
             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-400" />
             <span>{error}</span>

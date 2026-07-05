@@ -14,6 +14,8 @@ export interface Message {
   liked?: boolean;
   disliked?: boolean;
   bookmarked?: boolean;
+  triggerTab?: string | null;
+  triggerSubtab?: 'build' | 'analyze' | null;
 }
 
 export interface ChatSession {

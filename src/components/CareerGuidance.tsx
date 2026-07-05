@@ -29,14 +29,23 @@ export default function CareerGuidance({ user, skills }: CareerGuidanceProps) {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to retrieve career recommendations.');
+        let errorMsg = 'Failed to retrieve career recommendations.';
+        try {
+          const errData = await response.json();
+          if (errData && errData.error) {
+            errorMsg = errData.error;
+          }
+        } catch {
+          errorMsg = `Server returned status ${response.status} ${response.statusText}`;
+        }
+        throw new Error(errorMsg);
       }
 
       const guidanceData: CareerGuidanceType = await response.json();
       setGuidance(guidanceData);
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert('Could not complete guidance request. Please verify your Gemini connection.');
+      alert(`Could not complete guidance request: ${err?.message || 'Please verify your Gemini connection.'}`);
     } finally {
       setLoading(false);
     }
